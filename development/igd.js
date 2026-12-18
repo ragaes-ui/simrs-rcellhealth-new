@@ -1,16 +1,15 @@
-/*global _ comp m db state hari look ands ors lookUser makeModal updateBoth autoForm schemas makePdf makeReport withAs tds moment reports makeIconLabel makeRincianSoapPerawat makeRincianSoapDokter layouts*/
+/*global _ comp m db state hari look ands ors lookUser makeModal updateBoth autoForm schemas makePdf makeReport withAs tds moment reports makeIconLabel makeRincianSoapPerawat makeRincianSoapDokter layouts openEMR*/
 
 _.assign(comp, {
-  emergency: () => !_.includes([2, 3], state.login.peranan) ?
- m('.notification.is-danger.m-6', [
-        m('h1.title.has-text-white', 'Akses Ditolak!'),
-        m('p', 'Maaf, laman IGD ini khusus untuk Tenaga Medis (Dokter & Perawat).'),
-        m('p.is-size-7', 'Silahkan hubungi administrator jika Anda merasa terjadi kesalahan.'),
-        m('button.button.is-light.mt-4', {
-          onclick: () => state.route = 'dashboard'
-        }, 'Kembali ke Dashboard')
-      ])
-    // -----------------------------------------
+  emergency: () => !_.includes([2, 3, 4], state.login.peranan) ?
+    m('.notification.is-danger.m-6', [
+      m('h1.title.has-text-white', 'Akses Ditolak!'),
+      m('p', 'Maaf, laman IGD ini khusus untuk Tenaga Medis (Dokter & Perawat).'),
+      m('p.is-size-7', 'Silahkan hubungi administrator jika Anda merasa terjadi kesalahan.'),
+      m('button.button.is-light.mt-4', {
+        onclick: () => state.route = 'dashboard'
+      }, 'Kembali ke Dashboard')
+    ])
   : m('.content',
     {onupdate: () => [
       state.loading = true,
@@ -25,7 +24,7 @@ _.assign(comp, {
     ]},
     m('h3', 'Unit Gawat Darurat'),
     state.loading && m('progress.progress.is-small.is-primary'),
-    m('.box', m('table.table.is-striped',
+    m('.box', m('.table-container', m('table.table.is-striped.is-fullwidth',
       m('thead', m('tr',
         ['No. MR', 'Nama Pasien', 'Jam Masuk', 'Aksi']
         .map(i => m('th', i))
@@ -47,22 +46,17 @@ _.assign(comp, {
             i.identitas.no_mr,
             i.identitas.nama_lengkap,
             hari(_.get(_.last(i.emergency), 'tanggal'), true),
-            // Menambahkan tombol EMR di samping setiap pasien
-            m('td', m('button.button.is-info', {
+            m('button.button.is-info.is-small', {
               onclick: e => {
-                e.stopPropagation();  // Menghindari pemanggilan onClick pada baris
-                // Aksi yang dilakukan ketika tombol EMR ditekan
-                state.route = 'emrView';  // Menetapkan route untuk EMR
-                state.onePatient = i;  // Menetapkan pasien yang dipilih
-                m.redraw();
+                e.stopPropagation();
+                openEMR(i, 'emergency', _.last(i.emergency), 'emergency');
               }
-            }, 'EMR'))
+            }, makeIconLabel('notes-medical', 'EMR'))
           ])
         ))
       )
-    ))),
-    
-    
+    )))
+  ),
 
   emergencyHistory: () => m('.content',
     m('.box', m('.table-container', m('table.table',
@@ -107,16 +101,52 @@ _.assign(comp, {
                   {onclick: () => makePdf.soap(state.onePatient.identitas, i)},
                   makeIconLabel('print', 'Cetak SOAP')
                 ),
-                                // Menambahkan tombol Edit SOAP
-                                m('.button.is-warning',
-                                  {onclick: () => {
-                                    // Mengarahkan ke halaman formSoap untuk edit SOAP
-                                    state.route = 'formSoap';
-                                    state.oneRawat = i;  // Menetapkan rawat jalan atau emergency yang akan diubah SOAP-nya
-                                    m.redraw();
-                                  }},
-                                  'Edit SOAP'
-                                ),
+                m('.button.is-warning',
+                  {onclick: () => {
+                    state.route = 'formSoap';
+                    state.oneRawat = i;
+                    state.modalVisit = null;
+                    m.redraw();
+                  }},
+                  'Edit SOAP'
+                ),
+                // Tombol Buka EMR / CPPT IGD
+                m('.button.is-primary', {
+                  onclick: e => {
+                    e.stopPropagation();
+                    openEMR(state.onePatient, 'emergency', i, 'onePatient');
+                  }
+                }, makeIconLabel('notes-medical', 'Buka EMR')),
+                // Tombol Mutasi Langsung ke Rawat Inap
+[3, 4].includes(state.login.peranan) &&
+                _.get(i, 'soapDokter.keluar') !== 3 &&
+                m('.button.is-danger', {
+                  onclick: e => {
+                    e.stopPropagation();
+                    if (!confirm('Mutasikan pasien ini ke Daftar Admisi Rawat Inap?')) return;
+
+                    var updatedPasien = _.cloneDeep(state.onePatient);
+                    var target = (updatedPasien.emergency || []).find(j => j.idrawat === i.idrawat);
+                    if (target) {
+                      if (!target.soapDokter) target.soapDokter = {};
+                      target.soapDokter.keluar = 3; // 3 = Inap
+                      if (!target.soapDokter.dokter) {
+                        target.soapDokter.dokter = _.get(state, 'login._id') || _.get(state, 'login.username');
+                      }
+                    }
+
+                    // Simpan langsung ke Dexie lokal agar instan terbaca di Rawat Inap
+                    db.patients.put(updatedPasien);
+                    // Kirim juga sinkronisasi ke server
+                    updateBoth('patients', updatedPasien._id, updatedPasien, () => {
+                      state.onePatient = updatedPasien;
+                      state.admissionList = null;
+                      state.modalVisit = null;
+                      alert('Pasien berhasil dimutasikan ke Daftar Admisi Rawat Inap!');
+                      m.redraw();
+                    });
+                  }
+                }, makeIconLabel('bed', 'Mutasi ke Rawat Inap'))
               )
             )
           },

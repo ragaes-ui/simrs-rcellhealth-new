@@ -50,30 +50,42 @@ _.assign(comp, {
             ),
             m(autoForm({
               id: 'formBed', schema: schemas.beds, layout: layouts.beds,
-              action: doc => [
-                // Pastikan dulu pilihan kamarnya valid, baru update
-                +_.get(beds, [doc.kelas, 'kamar', doc.kamar])+1 > doc.nomor &&
-                updateBoth(
-                  'patients', i.pasien._id,
-                  _.assign(i.pasien, {rawatInap: [
-                    ...(i.pasien.rawatInap || []),
-                    {
-                      // buatkan record rawatInap dengan observasi kosong
-                      tanggal_masuk: _.now(), dokter: i.inap.soapDokter.dokter,
-                      observasi: [], idinap: randomId(), idrawat: i.inap.idrawat,
-                      cara_bayar: i.inap.cara_bayar, bed: doc
-                    }
-                  ]}),
-                  res => res && [
-                    _.assign(state, {admissionList: null, admissionModal: null}),
-                    m.redraw()
-                  ]
-                )
-              ]
-            })),
+action: doc => {
+                var maxBed = +_.get(beds, [doc.kelas, 'kamar', doc.kamar]);
+                if (!maxBed || +doc.nomor > maxBed) {
+                  alert('Pilihan Kelas/Kamar/Nomor Bed tidak valid! (Cek: ' + doc.kelas + ' / ' + doc.kamar + ' / ' + doc.nomor + ')');
+                  return;
+                }
+
+                var updatedPasien = _.cloneDeep(i.pasien);
+                if (!updatedPasien.rawatInap) updatedPasien.rawatInap = [];
+                updatedPasien.rawatInap.push({
+                  tanggal_masuk: _.now(),
+                  dokter: _.get(i, 'inap.soapDokter.dokter') || _.get(state, 'login._id') || '',
+                  observasi: [],
+                  idinap: randomId(),
+                  idrawat: i.inap.idrawat,
+                  cara_bayar: i.inap.cara_bayar,
+                  bed: {
+                    kelas: doc.kelas,
+                    kamar: doc.kamar,
+                    nomor: +doc.nomor
+                  }
+                });
+
+                // Simpan langsung ke Dexie lokal + kirim ke server
+// Simpan langsung ke Dexie lokal + kirim ke server
+                db.patients.put(updatedPasien).then(() => {
+                  updateBoth('patients', updatedPasien._id, updatedPasien);
+                  _.assign(state, { admissionList: null, inpatientList: null, admissionModal: null });
+                  alert('Pasien berhasil diinapkan!');
+                  m.redraw();
+                });
+              }
+            })), // <-- tutup autoForm({ ... })
             m('p.help', '* Pastikan pilihan Kelas/Kamar/Bed valid.')
-          ), m.redraw()
-        ]},
+          ), m.redraw() // <-- tutup m('.box', ...) dan jalankan redraw
+        ]}, // <-- tutup onclick
         tds([
           i.pasien.identitas.no_mr,
           i.pasien.identitas.nama_lengkap,
@@ -184,6 +196,13 @@ _.assign(comp, {
                   ]},
                   makeIconLabel('user-md', 'Tambah observasi')
                 ),
+                // --- TAMBAHAN TOMBOL EMR ---
+  m('.button.is-primary', {
+    onclick: e => {
+      e.stopPropagation();
+      openEMR(state.onePatient, 'rawatInap', i, 'onePatient');
+    }
+  }, makeIconLabel('notes-medical', 'Buka EMR')),
                 m('.button.is-warning',
                   {onclick: () => [
                     _.assign(state, {

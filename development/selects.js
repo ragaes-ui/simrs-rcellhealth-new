@@ -40,14 +40,12 @@ look = (category, value) => _.get(
 ) || '-',
 
 lookGoods = _id =>
-  _id && state.goodsList
+  _id && (state.goodsList || [])
   .find(i => i._id === _id),
 
 lookReferences = _id =>
-  _id && state.references
+  _id && (state.references || [])
   .find(i => i._id === _id),
 
 lookUser = id =>
-  !id ? '-' : _.get(state.userList.find(
-    i => i._id === id
-  ), 'nama') || '-'
+  !id ? '-' : _.get((state.userList || []).find(i => i._id === id), 'nama') || '-'

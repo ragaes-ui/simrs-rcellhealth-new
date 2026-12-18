@@ -65,7 +65,7 @@ sanitize = string => string.replace(/\;/g, ''),
 
 collNames = ['patients', 'goods', 'references', 'users', 'queue'],
 
-state = {route: 'dashboard'}, comp = {},
+state = {route: localStorage.getItem('lastRoute') || 'dashboard'}, comp = {},
 
 menus = {
   registration: {

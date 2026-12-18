@@ -1,17 +1,26 @@
-/*global _ m comp look state db ands hari state ors makePdf lookUser updateBoth makeReport makeModal withAs tds dbCall moment localStorage reports makeIconLabel makeRincianSoapPerawat makeRincianSoapDokter*/
-
+/*global _ m comp look state db ands hari ors makePdf lookUser updateBoth makeReport makeModal withAs tds dbCall moment localStorage reports makeIconLabel makeRincianSoapPerawat makeRincianSoapDokter openEMR*/
 _.assign(comp, {
   outpatient: () => !_.includes([2, 3], state.login.peranan) ?
   m('p', 'Hanya untuk tenaga medis') : m('.content',
     m('h3', 'Antrian pasien poliklinik '+look('klinik', state.login.poliklinik)),
-    m('.buttons',
+m('.buttons',
       m('.button.is-primary',
         {onclick: () => [
           state.todayPoliFilter = !state.todayPoliFilter,
           m.redraw()
         ]},
         makeIconLabel('filter', state.todayPoliFilter ? 'Seluruh antrian' : 'Saring hari ini')
+      ),
+      // --- TAMBAHAN TOMBOL FILTER SELESAI ---
+      m('.button.is-info',
+        {class: state.showServedPoli && 'is-light',
+         onclick: () => [
+          state.showServedPoli = !state.showServedPoli,
+          m.redraw()
+        ]},
+        makeIconLabel('check-circle', state.showServedPoli ? 'Tampilkan Menunggu' : 'Tampilkan Sudah Dilayani')
       )
+
     ),
     state.loading && m('progress.progress.is-small.is-primary'),
     m('.box', m('.table-container', m('table.table.is-striped',
@@ -19,16 +28,17 @@ _.assign(comp, {
         ['Kunjungan Terakhir', 'No. MR', 'Nama lengkap', 'Tanggal lahir', 'Tempat lahir']
         .map(i => m('th', i))
       )),
-      m('tbody',
+m('tbody',
         {onupdate: () => [
           state.loading = true,
           db.patients.toArray(array => [
             state.clinicQueue = array.filter(i => withAs(
               _.last(i.rawatJalan),
               lastOne => lastOne && ands([
-                // cari pasien yang belum dilayani dokter klinik ini
                 lastOne.klinik === state.login.poliklinik,
-                !lastOne.soapDokter
+                // Kalau showServedPoli aktif -> tampilkan yang SUDAH ada soapDokter
+                // Kalau tidak aktif (default) -> tampilkan yang BELUM ada soapDokter
+                state.showServedPoli ? Boolean(lastOne.soapDokter) : !lastOne.soapDokter
               ])
             )),
             state.loading = false, m.redraw()
@@ -118,6 +128,10 @@ _.assign(comp, {
                                                   }},
                                                   'Edit SOAP'
                                                 ),
+                                                m('.button.is-primary',
+  {onclick: () => openEMR(state.onePatient, 'rawatJalan', i, 'onePatient')},
+  makeIconLabel('notes-medical', 'Buka EMR')
+),
                 _.get(i.soapDokter, 'labor') && m('.button.is-info',
                   {onclick: () => makePdf.labor(
                     state.onePatient.identitas, i.soapDokter.labor

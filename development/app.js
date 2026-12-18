@@ -116,97 +116,209 @@ _.assign(comp, {
             )
         )
     ),
-  navbar: () => m('nav.navbar.is-primary.is-fixed-top',
-    m('.navbar-brand',
-      m('a.navbar-item',
-        {onclick: () => state.route = 'dashboard'},
-        'SIMRS.RCELLHEALTH + (DEV)'
-      ),
-      m('.navbar-burger',
-        {
-          role: 'button', class: state.burgerMenu && 'is-active',
-          onclick: () => state.burgerMenu = !state.burgerMenu
-        },
-        _.range(3).map(i => m('span', {'aria-hidden': true}))
-      )
-    ),
-    m('.navbar-menu',
-      {class: state.burgerMenu && 'is-active'},
-      m('.navbar-start', _.map(topMenus, (val, key) =>
-        m('a.navbar-item',
-          {
-            class: val.children && 'has-dropdown is-hoverable',
-            onclick: () => [_.assign(state, {
-              route: key, burgerMenu: null
-            }), m.redraw()]
-          },
-          val.children ? [
-            m('a.navbar-link', _.startCase(val.full)),
-            m('.navbar-dropdown', _.map(val.children, (i, j) =>
-              m('a.navbar-item',
-                {onclick: e => [
-                  e.stopPropagation(), _.assign(state, {
-                    route: j, burgerMenu: null
-                  })
-                ]},
-                makeIconLabel(i.icon, i.full)
-               )
-            ))
-          ] : m('span', _.startCase(val.full))
-        )
-      )),
-      state.login &&
-      m('.navbar-end', m('.navbar-item.has-dropdown.is-hoverable',
-        m('a.navbar-link', {
-          onclick: () => [state.route = 'profile', m.redraw()]
-        }, _.get(state.login, 'nama')),
-        m('.navbar-dropdown.is-right',
-          m('a.navbar-item',
-            makeIconLabel('user-tag', 'Peranan: '+ look('peranan', _.get(state.login, 'peranan')))
-          ),
-          m('a.navbar-item',
-            makeIconLabel('shapes', 'Bidang: '+look('bidang', _.get(state.login, 'bidang')))
-          ),
-          m('a.navbar-item',
-            makeIconLabel('clinic-medical', 'Poliklinik: '+look('klinik', _.get(state.login, 'poliklinik')))
-          ),
-          m('hr.dropdown-divider'),
-          // +++++++++++++ AWAL TAMBAHAN TOMBOL BANTUAN +++++++++++++
-          m('a.navbar-item',
-            {
-              // Arahkan ke email admin/dukungan Anda
-              href: 'mailto:052707296@ecampus.ut.ac.id?subject=Bantuan SIMRS RCELLHEALTH',
-              target: '_blank'
-            },
-            // Gunakan icon 'question-circle' dari Font Awesome
-            makeIconLabel('question-circle', 'Bantuan')
-          ),
-// +++++++++++++ AKHIR TAMBAHAN TOMBOL BANTUAN +++++++++++++
-          m('a.navbar-item',
-            {onclick: () => [
-              _.assign(state, {
-                login: null, route: 'login', loading: false,
-                burgerMenu: null,
-                                // +++++++++++++ TAMBAHAN PESAN SUKSES +++++++++++++
-                success: 'Logout berhasil. Terimakasih telah menggunakan aplikasi kami!'
-                // +++++++++++++++++++++++++++++++++++++++++++++++++
-              }),
-              localStorage.removeItem('login'),
-                            // +++++++++++++ TAMBAHAN TIMEOUT +++++++++++++
-              // Atur timeout untuk menghilangkan notif sukses setelah 3 detik
-              setTimeout(() => {
-                state.success = null;
-            m.redraw();
-              }, 3000), // 3000 milidetik = 3 detik
-              // ++++++++++++++++++++++++++++++++++++++++++++
-              m.redraw()
-            ]},
-            makeIconLabel('sign-out-alt', 'Logout')
-          )
-        )
-      ))
-    )
-  ),
+navbar: () => m('div', [
+    // 1. TOP BAR TIPIS & BERSIH
+    m('nav.navbar.is-primary.is-fixed-top', {
+      style: { boxShadow: '0 2px 10px rgba(0,0,0,0.1)', padding: '0 12px' }
+    }, [
+      // KIRI: Tombol Garis Tiga (Hamburger) + Judul
+      m('.navbar-brand', { style: { display: 'flex', alignItems: 'center', width: '100%' } }, [
+        m('a.navbar-item', {
+          onclick: () => { state.drawerOpen = !state.drawerOpen; m.redraw(); },
+          title: 'Buka Menu',
+          style: { borderRadius: '8px', marginRight: '6px' }
+        }, m('span.icon', m('i.fas.fa-bars.fa-lg'))),
+
+m('a.navbar-item', {
+          onclick: () => { state.route = 'dashboard'; state.drawerOpen = false; m.redraw(); },
+          style: { fontWeight: '700', letterSpacing: '0.5px', whiteSpace: 'nowrap' }
+        }, [
+          m('span.is-hidden-mobile', 'SIMRS.RCELLHEALTH + (DEV)'),
+          m('span.is-hidden-tablet', 'SIMRS')
+        ]),
+
+        // KANAN: Nama User & Logout (Selalu Kelihatan, Gak Perlu Zoom Out)
+// KANAN: Nama User & Logout (Aman untuk Desktop & HP)
+        state.login && m('div', {
+          style: {
+            marginLeft: 'auto',
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center'
+          }
+        }, [
+          // Tombol Nama User
+          m('a.navbar-item', {
+            onclick: e => {
+              e.stopPropagation();
+              state.profileMenuOpen = !state.profileMenuOpen;
+              m.redraw();
+            },
+            style: {
+              color: '#fff',
+              fontWeight: '600',
+              whiteSpace: 'nowrap',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }
+          }, [
+            m('span', { style: { maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis' } },
+              _.get(state.login, 'nama')
+            ),
+            m('i.fas.fa-chevron-down', { style: { fontSize: '0.75rem' } })
+          ]),
+
+          // Dropdown Melayang (Selalu Rapi di Bawah & Rata Kanan)
+          state.profileMenuOpen && m('div', {
+            style: {
+              position: 'absolute',
+              top: '100%',
+              right: '0',
+              minWidth: '220px',
+              background: '#1e293b',
+              border: '1px solid #334155',
+              borderRadius: '8px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+              zIndex: 1002,
+              padding: '6px 0',
+              marginTop: '4px'
+            }
+          }, [
+            m('a.navbar-item', { style: { color: '#cbd5e1' } },
+              makeIconLabel('user-tag', 'Peranan: ' + look('peranan', _.get(state.login, 'peranan')))
+            ),
+            m('a.navbar-item', { style: { color: '#cbd5e1' } },
+              makeIconLabel('shapes', 'Bidang: ' + look('bidang', _.get(state.login, 'bidang')))
+            ),
+            m('a.navbar-item', { style: { color: '#cbd5e1' } },
+              makeIconLabel('clinic-medical', 'Poliklinik: ' + look('klinik', _.get(state.login, 'poliklinik')))
+            ),
+            m('hr.dropdown-divider', { style: { backgroundColor: '#334155' } }),
+            m('a.navbar-item', {
+              style: { color: '#cbd5e1' },
+              href: 'mailto:052707296@ecampus.ut.ac.id?subject=Bantuan SIMRS RCELLHEALTH',
+              target: '_blank'
+            }, makeIconLabel('question-circle', 'Bantuan')),
+            m('a.navbar-item.has-text-danger', {
+              onclick: () => {
+                _.assign(state, {
+                  login: null, route: 'login', loading: false,
+                  drawerOpen: false, profileMenuOpen: false,
+                  success: 'Logout berhasil. Terimakasih telah menggunakan aplikasi kami!'
+                });
+                localStorage.removeItem('login');
+                localStorage.removeItem('lastRoute');
+                setTimeout(() => { state.success = null; m.redraw(); }, 3000);
+                m.redraw();
+              }
+}, makeIconLabel('sign-out-alt', 'Logout'))
+          ])
+        ])
+      ]) // <-- tutup .navbar-brand
+    ]),  // <-- tutup nav.navbar
+
+    // 2. OVERLAY GELAP (Muncul saat menu dibuka, klik di luar untuk menutup)
+    state.drawerOpen && m('div', {
+      onclick: () => { state.drawerOpen = false; m.redraw(); },
+      style: {
+        position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        background: 'rgba(0, 0, 0, 0.35)',
+        backdropFilter: 'blur(2px)',
+        zIndex: 1000
+      }
+    }),
+
+    // 3. SIDEBAR DRAWER ESTETIK (Slide dari Kiri)
+// 3. SIDEBAR DRAWER ESTETIK (Slide dari Kiri - Versi Dark Mode)
+// Di bagian <aside> (sidebar drawer):
+    m('aside', {
+      style: {
+        position: 'fixed', top: 0, left: 0,
+        width: 'min(280px, 82vw)', // <-- di HP tidak nutup 100% layar
+        height: '100vh',
+        background: '#1e293b',
+        boxShadow: '4px 0 24px rgba(0,0,0,0.4)',
+        zIndex: 1001,
+        transform: state.drawerOpen ? 'translateX(0)' : 'translateX(-100%)',
+        transition: 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
+        display: 'flex', flexDirection: 'column',
+        overflowY: 'auto'
+      }
+    }, [
+      // Header Drawer
+      m('div', {
+        style: {
+          padding: '16px 20px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          borderBottom: '1px solid #334155'
+        }
+      }, [
+        m('strong', { style: { color: '#fff' } }, 'Menu Navigasi'),
+        m('button.delete', {
+          onclick: () => { state.drawerOpen = false; m.redraw(); }
+        })
+      ]),
+
+      // Daftar Menu
+// Daftar Menu (Dengan Fitur Buka-Tutup / Accordion)
+      m('div.menu', { style: { padding: '12px' } },
+        m('ul.menu-list', [
+          m('li', m('a', {
+            class: state.route === 'dashboard' && 'is-active',
+            style: { color: state.route === 'dashboard' ? '#fff' : '#cbd5e1' },
+            onclick: () => { state.route = 'dashboard'; state.drawerOpen = false; m.redraw(); }
+          }, makeIconLabel('home', 'Dashboard'))),
+
+          _.map(menus, (val, key) => {
+            var isOpen = state.openMenu === key;
+            var hasChildren = Boolean(val.children);
+
+            return m('li', [
+m('a', {
+                class: state.route === key && 'is-active',
+                style: {
+                  color: state.route === key ? '#fff' : '#cbd5e1',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                },
+                onclick: () => {
+                  if (hasChildren) {
+                    state.openMenu = isOpen ? null : key;
+                  } else {
+                    state.route = key;
+                    state.drawerOpen = false;
+                  }
+                  m.redraw();
+                }
+              }, [
+                // Bungkus dengan span agar ikon & teks menyatu di kiri
+                m('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
+                  makeIconLabel(val.icon, _.startCase(val.full))
+                ),
+                // Ikon panah tetap di paling kanan
+                hasChildren && m('span.icon.is-small',
+                  m('i.fas', {
+                    class: isOpen ? 'fa-chevron-down' : 'fa-chevron-right',
+                    style: { fontSize: '0.75rem', opacity: 0.7 }
+                  })
+                )
+              ]),
+
+              // Sub-menu hanya muncul kalau isOpen === true
+              hasChildren && isOpen && m('ul', _.map(val.children, (i, j) =>
+                m('li', m('a', {
+                  class: state.route === j && 'is-active',
+                  style: { color: state.route === j ? '#fff' : '#94a3b8' },
+                  onclick: () => { state.route = j; state.drawerOpen = false; m.redraw(); }
+                }, makeIconLabel(i.icon, i.full)))
+              ))
+            ]);
+          })
+        ])
+      )
+    ])]), // <-- kurang baris ini (tutup m('div', [ milik navbar)
 
   dashboard: () => m('.content',
     m('h1', {oncreate: () => [
@@ -441,6 +553,11 @@ m('div.has-text-centered.mt-4',
 io().on('connect', socket => [
   state.login = localStorage.login &&
     JSON.parse(localStorage.login || '{}'),
+// TAMBAHKAN BARIS INI: agar lookUser() tidak error saat refresh di luar dashboard
+  db.users.toArray(array => [
+    state.userList = array,
+    m.redraw()
+  ]),
   m.mount(document.body, {view: () => m('div',
     {class: ors([
       _.includes([
@@ -464,11 +581,15 @@ io().on('connect', socket => [
     state.success
   ]),
 // +++++++++++++++++++++++++++++++++++++++++++++++
-    comp.navbar(), m('section.section', m('.container',
-      {style: 'min-height:100vh'},
-      state.username || _.get(state, 'login.username') ?
-      comp[state.route]() : comp.login()
-    )),
+comp.navbar(), m('section.section', m('.container',
+      {style: 'min-height:100vh'},
+      state.username || _.get(state, 'login.username') ? (
+        // Simpan route terakhir (kecuali halaman detail pasien/emr yang butuh data objek)
+        !['onePatient', 'emr', 'formSoap', 'login'].includes(state.route) &&
+          localStorage.setItem('lastRoute', state.route),
+        comp[state.route]()
+      ) : comp.login()
+    )),
     m('footer.footer',
       {style: 'padding:0px'},
       m('.content', m('a.help.has-text-grey', {
