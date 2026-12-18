@@ -80,7 +80,9 @@ menus = {
   outpatient: {full: 'Rawat Jalan', icon: 'walking'},
   inpatient: {
     full: 'Rawat Inap', icon: 'bed',
+    icon: 'procedures', // atau icon yang kamu pakai
     children: {
+      inpatient: { full: 'Daftar Pasien Rawat Inap', icon: 'bed' }, // <-- tambahkan baris ini
       beds: {full: 'Daftar Kamar', icon: 'bed'},
       surgery: {full: 'Antrian Bedah', icon: 'procedures'},
       gizi: {full: 'Gizi', icon: 'utensils'}
