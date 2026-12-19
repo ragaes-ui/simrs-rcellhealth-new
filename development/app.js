@@ -262,7 +262,8 @@ m('a.navbar-item', {
 
       // Daftar Menu
 // Daftar Menu (Dengan Fitur Buka-Tutup / Accordion)
-      m('div.menu', { style: { padding: '12px' } },
+// Daftar Menu (Dengan Fitur Buka-Tutup / Accordion)
+      m('div.menu', { style: { padding: '12px' } }, [
         m('ul.menu-list', [
           m('li', m('a', {
             class: state.route === 'dashboard' && 'is-active',
@@ -275,7 +276,7 @@ m('a.navbar-item', {
             var hasChildren = Boolean(val.children);
 
             return m('li', [
-m('a', {
+              m('a', {
                 class: state.route === key && 'is-active',
                 style: {
                   color: state.route === key ? '#fff' : '#cbd5e1',
@@ -293,11 +294,9 @@ m('a', {
                   m.redraw();
                 }
               }, [
-                // Bungkus dengan span agar ikon & teks menyatu di kiri
                 m('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
                   makeIconLabel(val.icon, _.startCase(val.full))
                 ),
-                // Ikon panah tetap di paling kanan
                 hasChildren && m('span.icon.is-small',
                   m('i.fas', {
                     class: isOpen ? 'fa-chevron-down' : 'fa-chevron-right',
@@ -306,7 +305,6 @@ m('a', {
                 )
               ]),
 
-              // Sub-menu hanya muncul kalau isOpen === true
               hasChildren && isOpen && m('ul', _.map(val.children, (i, j) =>
                 m('li', m('a', {
                   class: state.route === j && 'is-active',
@@ -316,9 +314,35 @@ m('a', {
               ))
             ]);
           })
+        ]),
+
+        // --- PILIH TEMA (BULMASWATCH) ---
+        m('div', {
+          style: {
+            marginTop: '16px',
+            paddingTop: '12px',
+            borderTop: '1px solid #334155'
+          }
+        }, [
+          m('p.is-size-7.mb-2', { style: { color: '#94a3b8', fontWeight: '600' } },
+            makeIconLabel('palette', 'Ganti Tema')
+          ),
+          m('.select.is-small.is-fullwidth', m('select', {
+            style: { backgroundColor: '#0f172a', color: '#fff', borderColor: '#334155' },
+            value: localStorage.bulmaTheme || defaultTheme,
+            onchange: e => {
+              localStorage.bulmaTheme = e.target.value;
+              m.redraw();
+            }
+          }, [
+            'default', 'cerulean', 'cosmo', 'cyborg', 'darkly', 'flatly',
+            'journal', 'litera', 'lumen', 'lux', 'materia', 'minty',
+            'pulse', 'sandstone', 'simplex', 'slate', 'solar', 'spacelab',
+            'superhero', 'united', 'yeti'
+          ].map(t => m('option', { value: t }, _.startCase(t)))))
         ])
-      )
-    ])]), // <-- kurang baris ini (tutup m('div', [ milik navbar)
+      ])
+    ])]), // <-- tutup m('aside') dan m('div') milik navbar
 
   dashboard: () => m('.content',
     m('h1', {oncreate: () => [
@@ -442,113 +466,153 @@ m('a', {
     ))))
   ),
 
-  login: () => m('.content', m('.columns',
-    m('.column'),
-    m('.column',
-      !ors([
-        window.chrome, typeof(InstallTrigger) === 'object'
-      ]) && m('.notification.is-warning.is-light',
-        'Mohon gunakan Chrome/Firefox terbaru'
-      ),
-      state.error && m('.notification.is-danger.is-light', [
-        m('button.delete', {onclick: () => state.error = false}),
-        state.error
-      ]),
-      _.range(3).map(() => m('br')),
-      m('.level', m('.level-item.has-text-centered',
-        m('span.icon.is-large.has-text-primary', m('i.fas.fa-8x.fa-stethoscope'))
-      )), m('br'),
-      m(autoForm({
-        id: 'login', schema: schemas.login,
-        submit: {
-          value: 'Login',
-          class: state.loading ? 'is-info is-loading' : 'is-info'
-        },
-// +++++++++++++ AWAL PERUBAHAN +++++++++++++
-        action: doc => [
-          state.loading = true, m.redraw(),
-          io().emit('login', doc, (response) => {
-            if (response.res) {
-              // Jika login berhasil
-              _.assign(state, {
-                username: doc.username,
-                route: 'dashboard',
-                login: response.res,
-                error: null,
-                // +++++++++++++ TAMBAHKAN BARIS INI +++++++++++++
-                success: 'Login berhasil! Selamat datang, ' + response.res.nama
-// +++++++++++++++++++++++++++++++++++++++++++++++
-              });
-              localStorage.setItem('login', JSON.stringify(response.res));
-              // +++++++++++++ TAMBAHKAN BLOK INI ++++++++++++++
-              // Atur timeout untuk menghilangkan notif sukses setelah 3 detik
-              setTimeout(() => {
-                state.success = null;
-                m.redraw();
-              }, 3000); // 3000 milidetik = 3 detik
-// +++++++++++++++++++++++++++++++++++++++++++++++
-              m.redraw();
-            } else {
-              // Jika login gagal
-              _.assign(state, {
-                login: false,
-                // Gunakan pesan error dari server, atau pesan default jika tidak ada
-                error: response.error || 'Login Gagal, Username atau password salah, silahkan coba kembali !',
-                loading: false, // Pastikan loading berhenti
-              });
-              m.redraw();
-// UBAH 'setTimeout' DI BAWAH INI
-              // Ini akan menghilangkan notifikasi error (merah) setelah 3 detik
-              setTimeout(() => {
-                state.error = null; // GANTI 'state.loginError' MENJADI 'state.error'
-                m.redraw();
-_             }, 3000); // 3000ms = 3 detik
-// +++++++++++++ AKHIR TAMBAHAN (Hapus Shake) +++++++++++++
-            }
-          })
-        ]
-        // +++++++++++++ AKHIR PERUBAHAN +++++++++++++
-      })),
-            m('.column', [
-        m('input[type="checkbox"]', {
-          id: 'rememberMe',
-          checked: state.rememberMe,
-          onchange: (e) => state.rememberMe = e.target.checked
-        }),
-        m('label', { for: 'rememberMe' }, 'Remember Me')
-      ]),
-m('div.has-text-centered.mt-4',
-  m('a', { 
-    href: '#', 
-    style: { textDecoration: 'none', color: '#3298dc', fontWeight: '600' },
-    onclick: (e) => {
-      e.preventDefault();
-      
-      // --- VERSI AMAN (Tanpa Gambar Eksternal & Animasi Berat) ---
-      if (typeof Swal === 'undefined') {
-          alert("Library SweetAlert belum terpasang di index.html!");
-          return;
-      }
+login: () => m('div', {
+    style: {
+      minHeight: 'calc(100vh - 110px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '1rem 0'
+    }
+  }, m('.box', {
+    style: {
+      width: '100%',
+      maxWidth: '980px',
+      padding: 0,
+      borderRadius: '16px',
+      overflow: 'hidden',
+      boxShadow: '0 14px 38px rgba(0,0,0,0.2)',
+      display: 'flex',
+      flexWrap: 'wrap'
+    }
+  }, [
+    // KIRI: Gambar Rumah Sakit (Otomatis menyatu dengan warna tema)
+    m('div.column.is-12-mobile.is-7-tablet.is-7-desktop', {
+      style: {
+        padding: '2.5rem 2.25rem',
+        minHeight: '220px',
+        backgroundImage: 'linear-gradient(135deg, rgba(15, 23, 42, 0.72), rgba(0, 148, 126, 0.78)), url("https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=80")',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        color: '#fff'
+      }
+    }, [
+      m('div', { style: { fontSize: '2.2rem', marginBottom: '0.75rem', lineHeight: 1 } },
+        m('i.fas.fa-hospital')
+      ),
+      m('div', { style: { fontSize: 'clamp(1.5rem, 3vw, 2.2rem)', fontWeight: '800', lineHeight: 1.2, marginBottom: '0.5rem' } },
+        'SIMRS.RCELLHEALTH +'
+      ),
+      m('div', { style: { fontSize: 'clamp(0.95rem, 1.5vw, 1.15rem)', fontWeight: '500', opacity: 0.95, marginBottom: '1rem' } },
+        'Sistem Informasi Manajemen Rumah Sakit Terpadu'
+      ),
+      m('p.is-hidden-mobile', { style: { maxWidth: '430px', fontSize: '0.95rem', opacity: 0.92, lineHeight: 1.6, margin: 0 } },
+        'Kelola pendaftaran pasien, rekam medis elektronik (EMR), rawat jalan, rawat inap, farmasi, hingga kasir dalam satu platform yang cepat dan aman.'
+      )
+    ]),
 
-      Swal.fire({
-        icon: 'info', // Pakai icon bawaan biar aman
-        title: 'Lupa Kata Sandi?',
-        html: `
-          <div style="font-size: 0.95rem; color:#555;">
-            Silahkan hubungi administrator aplikasi, jika anda lupa password.<br><br>
-            Atau Hubungi <b>IT Support</b> (Ext. 361) untuk reset password.
-          </div>
-        `,
-        confirmButtonText: 'Baik, Mengerti',
-        confirmButtonColor: '#3298dc',
-        backdrop: `rgba(0,0,0,0.5)` // Latar belakang gelap biasa
-      });
-    }
-  }, 'Forgot your Password?')
-)
-    ),
-    m('.column')
-  ))
+    // KANAN: Form Login (Ikut warna background & teks tema Bulmaswatch!)
+    m('div.column.is-12-mobile.is-5-tablet.is-5-desktop', {
+      style: {
+        padding: '2.5rem 2rem',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center'
+      }
+    }, [
+      !ors([
+        window.chrome, typeof(InstallTrigger) === 'object'
+      ]) && m('.notification.is-warning.is-light.is-size-7',
+        'Mohon gunakan Chrome/Firefox terbaru'
+      ),
+      state.error && m('.notification.is-danger.is-light.is-size-7', [
+        m('button.delete', {onclick: () => state.error = false}),
+        state.error
+      ]),
+      m('div.has-text-centered', { style: { marginBottom: '1.5rem' } }, [
+        m('span.icon.is-large.has-text-primary', { style: { fontSize: '2.8rem', marginBottom: '0.5rem' } },
+          m('i.fas.fa-stethoscope')
+        ),
+        m('h2.title.is-4.mb-1', 'Selamat Datang'),
+        m('p.is-size-7', { style: { opacity: 0.75, marginTop: '0.2rem' } }, 'Silakan masuk dengan akun petugas Anda')
+      ]),
+      m(autoForm({
+        id: 'login', schema: schemas.login,
+        submit: {
+          value: 'Login',
+          class: state.loading ? 'is-primary is-fullwidth is-loading' : 'is-primary is-fullwidth'
+        },
+        action: doc => [
+          state.loading = true, m.redraw(),
+          io().emit('login', doc, (response) => {
+            if (response.res) {
+              _.assign(state, {
+                username: doc.username,
+                route: 'dashboard',
+                login: response.res,
+                error: null,
+                success: 'Login berhasil! Selamat datang, ' + response.res.nama
+              });
+              localStorage.setItem('login', JSON.stringify(response.res));
+              setTimeout(() => {
+                state.success = null;
+                m.redraw();
+              }, 3000);
+              m.redraw();
+            } else {
+              _.assign(state, {
+                login: false,
+                error: response.error || 'Login Gagal, Username atau password salah, silahkan coba kembali !',
+                loading: false,
+              });
+              m.redraw();
+              setTimeout(() => {
+                state.error = null;
+                m.redraw();
+              }, 3000);
+            }
+          })
+        ]
+      })),
+      m('div', { style: { marginTop: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px' } }, [
+        m('input[type="checkbox"]', {
+          id: 'rememberMe',
+          checked: state.rememberMe,
+          onchange: (e) => state.rememberMe = e.target.checked
+        }),
+        m('label.is-size-7', { for: 'rememberMe', style: { cursor: 'pointer' } }, 'Remember Me')
+      ]),
+      m('div.has-text-centered', { style: { marginTop: '1.25rem' } },
+        m('a.has-text-link', {
+          href: '#',
+          style: { textDecoration: 'none', fontWeight: '600', fontSize: '0.88rem' },
+          onclick: (e) => {
+            e.preventDefault();
+            if (typeof Swal === 'undefined') {
+              alert("Library SweetAlert belum terpasang di index.html!");
+              return;
+            }
+            Swal.fire({
+              icon: 'info',
+              title: 'Lupa Kata Sandi?',
+              html: `
+                <div style="font-size: 0.95rem; color:#555;">
+                  Silahkan hubungi administrator aplikasi, jika anda lupa password.<br><br>
+                  Atau Hubungi <b>IT Support</b> (Ext. 361) untuk reset password.
+                </div>
+              `,
+              confirmButtonText: 'Baik, Mengerti',
+              confirmButtonColor: '#3298dc',
+              backdrop: `rgba(0,0,0,0.5)`
+            });
+          }
+        }, 'Forgot your Password?')
+      )
+    ])
+  ]))
 });
 io().on('connect', socket => [
   state.login = localStorage.login &&
