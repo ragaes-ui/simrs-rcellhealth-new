@@ -1,5 +1,14 @@
 /*global ors _ state selects randomId beds ands withAs lookReferences*/
-
+var getPoliOptions = () => {
+  var saved = JSON.parse(localStorage.getItem('simrs_poli_rooms') || 'null');
+  if (saved && saved.length) {
+    return saved.map((p, idx) => ({
+      value: isNaN(+p.kode) ? (idx + 1) : +p.kode,
+      label: p.nama
+    }));
+  }
+  return selects('klinik');
+};
 var schemas = {
   identitas: {
     no_antrian: {type: String, optional: true, exclude: true},
@@ -78,9 +87,9 @@ var schemas = {
       type: String, optional: true,
       autoform: {placeholder: 'isikan bila cara bayar bpjs'}
     },
-    klinik: {type: Number, autoform: {
-      type: 'select', options: selects('klinik')
-    }},
+klinik: {type: Number, autoform: {
+  type: 'select', options: () => getPoliOptions()
+}},
     rujukan: {type: Number, autoform: {
       type: 'select', options: selects('rujukan')
     }},
@@ -225,14 +234,14 @@ var schemas = {
     keluar: {type: Number, autoform: {
       type: 'select', options: selects('keluar')
     }},
-    rujuk: {
-      type: Number, optional: true, label: 'Konsultasikan ke',
-      autoform: {
-        type: 'select',
-        help: 'Hanya diisi bila pilihan keluar adalah Konsultasikan ke Poliklinik lain',
-        options: selects('klinik')
-      }
-    },
+rujuk: {
+  type: Number, optional: true, label: 'Konsultasikan ke',
+  autoform: {
+    type: 'select',
+    help: 'Hanya diisi bila pilihan keluar adalah Konsultasikan ke Poliklinik lain',
+    options: () => getPoliOptions()
+  }
+},
     tracer: {type: String, optional: true, label: 'File Tracer'},
     spm: {
       type: Number, autoform: {type: 'hidden'},
@@ -258,10 +267,10 @@ var schemas = {
     bidang: {type: Number, autoform: {
       type: 'select', options: selects('bidang')
     }},
-    poliklinik: {type: Number, optional: true, autoform: {
-      type: 'select', options: selects('klinik'),
-      help: 'hanya diisi bila pilihan bidang Rawat Jalan'
-    }},
+poliklinik: {type: Number, optional: true, autoform: {
+  type: 'select', options: () => getPoliOptions(),
+  help: 'hanya diisi bila pilihan bidang Rawat Jalan'
+}},
     keaktifan: {type: Number, autoform: {
       type: 'select', options: selects('keaktifan')
     }}

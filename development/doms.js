@@ -73,14 +73,27 @@ makeRincianSoapPerawat = soapPerawat => soapPerawat && [
 ],
 
 makeRincianSoapDokter = soapDokter => soapDokter && [
+  Array.isArray(soapDokter.diagnosa)
+    ? _.map(soapDokter.diagnosa, (j, k) =>
+        m('tr', m('th', 'Diagnosa: '+(k+1)), m('td', j.text+' / ICD X: '+(j.code || '?')))
+      )
+    : (soapDokter.diagnosa && m('tr',
+        m('th', 'Diagnosa / Assessment'),
+        m('td', soapDokter.diagnosa)
+      )),
   m('tr', m('th', 'Anamnesa Dokter'), m('td', soapDokter.anamnesa)),
   _.map(soapDokter.diagnosa, (j, k) =>
     m('tr', m('th', 'Diagnosa: '+(k+1)), m('td', j.text+' / ICD X: '+(j.code || '?')))
   ),
-  (soapDokter.tindakan || []).map(j => j && m('tr',
-    m('th', 'Tindakan: ' + _.get(lookReferences(j.idtindakan), 'nama')),
-    m('td', rupiah(_.get(lookReferences(j.idtindakan), 'harga')))
-  )),
+Array.isArray(soapDokter.tindakan)
+    ? soapDokter.tindakan.map(j => j && m('tr',
+        m('th', 'Tindakan: ' + _.get(lookReferences(j.idtindakan), 'nama')),
+        m('td', rupiah(_.get(lookReferences(j.idtindakan), 'harga')))
+      ))
+    : (soapDokter.tindakan && m('tr',
+        m('th', 'Tindakan / Plan'),
+        m('td', soapDokter.tindakan)
+      )),
   (soapDokter.bhp || []).map(j => j && m('tr',
     m('th', 'BHP: ' + _.get(lookGoods(j.idbarang), 'nama')),
     m('td', j.jumlah)

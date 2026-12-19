@@ -9,7 +9,19 @@ _.assign(comp, {
         db.goods.toArray(array => state.goodsList = array),
         db.users.toArray(array => state.userList = array)
       ]},
-      m('h3', 'Rekam Medik Pasien'),
+      m('.level', [
+        m('.level-left', m('h3.level-item', 'Rekam Medik Pasien')),
+        m('.level-right', m('button.button.is-warning.is-light', {
+          onclick: () => {
+            state.route = state.lastRoute || (
+              state.onePatientTab === 'inpatient' ? 'inpatient' :
+              state.onePatientTab === 'emergency' ? 'igd' :
+              'outpatient'
+            );
+            m.redraw();
+          }
+        }, makeIconLabel('arrow-left', 'Kembali')))
+      ]),
       m('.box', m('.table-container', m('table.table.is-striped', _.chunk([
         ['No. MR', id.no_mr],
         ['Nama Lengkap', id.nama_lengkap],

@@ -103,7 +103,8 @@ menus = {
     children: {
       users: {full: 'Pengguna', icon: 'users'},
       references: {full: 'Referensi', icon: 'file-contract'},
-      database: {full: 'Database', icon: 'database'}
+      database: {full: 'Database', icon: 'database'},
+      masterRuangan: {full: 'Master Ruangan', icon: 'door-open'} // <-- tambahkan ini
     }
   },
 integrasiSystem: {
