@@ -71,6 +71,7 @@ menus = {
   registration: {
     full: 'Pendaftaran', icon: 'address-book',
     children: {
+      registration: {full: 'Daftar Pasien', icon: 'users'}, // <-- tambahkan baris ini
       icd: {full: 'Kodifikasi', icon: 'code'},
       queue: {full: 'Antrian', icon: 'stream'},
       queueClinic: {full: 'Antrian Klinik', icon: 'stream'}
@@ -195,3 +196,40 @@ getDifferences = () => collNames.map(getDifference)
 db.version(1).stores(collNames.reduce((res, inc) =>
   _.merge(res, {[inc]: '_id'})
 , {}))
+// ================================================================
+// OVERRIDE GLOBAL ALERT() -> SWEETALERT2 TOAST KEREN
+// ================================================================
+var showToast = (msg, icon) => {
+  if (typeof Swal === 'undefined') return console.log(msg);
+
+  // Deteksi otomatis icon berdasarkan kata-kata di pesan
+  var text = String(msg || '');
+  var detectedIcon = icon || (
+    /gagal|error|salah|wajib|mohon|belum|tidak|hapus/i.test(text) ? 'warning' :
+    /berhasil|sukses|disimpan|ditambahkan|diperbarui|update/i.test(text) ? 'success' :
+    'info'
+  );
+
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: detectedIcon,
+    title: text,
+    showConfirmButton: false,
+    timer: 2800,
+    timerProgressBar: true,
+    showClass: {
+      popup: 'animate__animated animate__fadeInRight animate__faster'
+    },
+    hideClass: {
+      popup: 'animate__animated animate__fadeOutRight animate__faster'
+    },
+    didOpen: (toast) => {
+      toast.addEventListener('mouseenter', Swal.stopTimer);
+      toast.addEventListener('mouseleave', Swal.resumeTimer);
+    }
+  });
+};
+
+// Ganti semua alert() bawaan browser di seluruh halaman
+window.alert = (msg) => showToast(msg);

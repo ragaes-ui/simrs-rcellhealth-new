@@ -1,61 +1,79 @@
 _.assign(comp, {
-  registration: () => {
+registration: () => {
     // Memeriksa apakah bidang adalah 1 atau peranan adalah 4 (admin)
     if (state.login.bidang === 1 || state.login.peranan === 4) {
-      // Menampilkan konten jika kondisi terpenuhi
+      // Load semua pasien sekali saat halaman dibuka
+      if (!state.allPatients && !state.loading) {
+        state.loading = true;
+        db.patients.toArray(array => {
+          state.allPatients = array;
+          state.loading = false;
+          m.redraw();
+        });
+      }
+
+      var keyword = _.lowerCase(state.searchPatientKeyword || '');
+      var filteredPatients = (state.allPatients || []).filter(i => {
+        if (!keyword) return true;
+        var nama = _.lowerCase(_.get(i, 'identitas.nama_lengkap') || '');
+        var mr = String(_.get(i, 'identitas.no_mr') || '');
+        return _.includes(nama + ' ' + mr, keyword);
+      }).sort((a, b) => (a.identitas.tanggal_lahir || 0) - (b.identitas.tanggal_lahir || 0));
+
       return m('.content', [
         state.login.peranan === 4 && [
           reports.outpatient(),
           reports.igd(),
           reports.inpatient(),
         ],
-        m('h1', 'Pencarian Pasien'),
+        m('h1', 'Daftar & Pencarian Pasien'),
         m('.control.is-expanded', m('input.input.is-fullwidth', {
-          type: 'text', placeholder: 'search pasien terdaftar',
-          onkeypress: e => [
-            ands([e.key === 'Enter', e.target.value.length > 3]) && [
-              state.loading = true, m.redraw(),
-              db.patients.filter(i => _.includes(
-                _.lowerCase(i.identitas.nama_lengkap) + i.identitas.no_mr,
-                _.lowerCase(e.target.value)
-              )).toArray(array => [
-                _.assign(state, {
-                  searchPatients: array,
-                  loading: false
-                }), m.redraw()
-              ])
-            ]
-          ]
+          type: 'text',
+          placeholder: 'Cari nama atau No. MR pasien terdaftar...',
+          value: state.searchPatientKeyword || '',
+          oninput: e => {
+            state.searchPatientKeyword = e.target.value;
+            m.redraw();
+          }
         })),
         m('br'),
         state.loading && m('progress.progress.is-small.is-primary'),
-        state.searchPatients && m('p.help', '* Berurut berdasarkan tanggal lahir'),
-        m('.box', m('.table-container', m('table.table.is-striped',
+        m('p.help', `* Menampilkan ${filteredPatients.length} pasien (berurut berdasarkan tanggal lahir)`),
+        m('.box', m('.table-container', m('table.table.is-striped.is-hoverable',
           m('thead', m('tr',
             ['Kunjungan Terakhir', 'No. MR', 'Nama lengkap', 'Tanggal lahir', 'Tempat lahir', 'Alamat']
             .map(i => m('th', i))
           )),
           m('tbody',
-            (state.searchPatients || [])
-            .sort((a, b) => a.identitas.tanggal_lahir - b.identitas.tanggal_lahir)
-            .map(i => m('tr',
-              {onclick: () => _.assign(state, {
-                route: 'onePatient', onePatient: i, searchPatients: null
-              })},
-              tds([
-                hari(_.get(_.last([...(i.rawatJalan || []), ...(i.emergency || [])]), 'tanggal')),
-                i.identitas.no_mr, i.identitas.nama_lengkap,
-                hari(i.identitas.tanggal_lahir), i.identitas.tempat_lahir, i.identitas.tempat_tinggal
-              ])
-            ))
+            filteredPatients.length === 0
+              ? m('tr', m('td.has-text-centered', { colspan: 6 }, 'Belum ada data pasien yang cocok.'))
+              : filteredPatients.map(i => m('tr',
+                  {
+                    style: { cursor: 'pointer' },
+                    onclick: () => _.assign(state, {
+                      route: 'onePatient',
+                      onePatient: i,
+                      searchPatients: null,
+                      lastRoute: 'registration'
+                    })
+                  },
+                  tds([
+                    hari(_.get(_.last([...(i.rawatJalan || []), ...(i.emergency || [])]), 'tanggal')),
+                    i.identitas.no_mr,
+                    i.identitas.nama_lengkap,
+                    hari(i.identitas.tanggal_lahir),
+                    i.identitas.tempat_lahir,
+                    i.identitas.tempat_tinggal
+                  ])
+                ))
           )
         ))),
-        m('.button.is-primary', 
-          {onclick: () => _.assign(state, { route: 'newPatient', searchPatients: null })}, 
+        m('.button.is-primary',
+          {onclick: () => _.assign(state, { route: 'newPatient', searchPatients: null })},
           makeIconLabel('user-plus', 'Pasien baru')
         )
       ]);
-  } else {
+    } else {
       // --- TAMPILAN WARNING KEREN (JIKA AKSES DITOLAK) ---
       return m('.notification.is-danger.m-6', [
         m('h1.title.has-text-white', 'Akses Ditolak!'),
@@ -65,7 +83,6 @@ _.assign(comp, {
           onclick: () => state.route = 'dashboard'
         }, 'Kembali ke Dashboard')
       ]);
-      // ---------------------------------------------------
     }
   },
   // Fungsi lainnya tetap sama, seperti `newPatient`, `updatePatient`, `poliVisit`, dll.
