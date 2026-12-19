@@ -199,32 +199,55 @@ db.version(1).stores(collNames.reduce((res, inc) =>
 // ================================================================
 // OVERRIDE GLOBAL ALERT() -> SWEETALERT2 TOAST KEREN
 // ================================================================
-var showToast = (msg, icon) => {
+var showToast = (msg, icon, title) => {
   if (typeof Swal === 'undefined') return console.log(msg);
 
-  // Deteksi otomatis icon berdasarkan kata-kata di pesan
   var text = String(msg || '');
   var detectedIcon = icon || (
-    /gagal|error|salah|wajib|mohon|belum|tidak|hapus/i.test(text) ? 'warning' :
+    /gagal|error|salah|wajib|mohon|belum|tidak|hapus/i.test(text) ? 'error' :
     /berhasil|sukses|disimpan|ditambahkan|diperbarui|update/i.test(text) ? 'success' :
     'info'
   );
 
+  var colors = {
+    error:   { bar: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)', border: 'rgba(239, 68, 68, 0.35)', icon: 'fa-times',   title: 'Gagal' },
+    success: { bar: '#10b981', bg: 'rgba(16, 185, 129, 0.14)', border: 'rgba(16, 185, 129, 0.35)', icon: 'fa-check',   title: 'Berhasil' },
+    warning: { bar: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)', border: 'rgba(245, 158, 11, 0.35)', icon: 'fa-exclamation', title: 'Perhatian' },
+    info:    { bar: '#3b82f6', bg: 'rgba(59, 130, 246, 0.14)', border: 'rgba(59, 130, 246, 0.35)', icon: 'fa-info',    title: 'Informasi' }
+  };
+  var c = colors[detectedIcon] || colors.info;
+
   Swal.fire({
     toast: true,
     position: 'top-end',
-    icon: detectedIcon,
-    title: text,
     showConfirmButton: false,
-    timer: 2800,
+    showCloseButton: true,
+    timer: 3500,
     timerProgressBar: true,
-    showClass: {
-      popup: 'animate__animated animate__fadeInRight animate__faster'
-    },
-    hideClass: {
-      popup: 'animate__animated animate__fadeOutRight animate__faster'
-    },
+    background: '#18181b',
+    color: '#f4f4f5',
+    html: `
+      <div style="display:flex;align-items:center;gap:12px;text-align:left;padding:2px 0;">
+        <div style="width:36px;height:36px;min-width:36px;border-radius:8px;background:${c.bg};border:1px solid ${c.border};display:flex;align-items:center;justify-content:center;color:${c.bar};font-size:15px;">
+          <i class="fas ${c.icon}"></i>
+        </div>
+        <div style="line-height:1.35;">
+          <div style="font-weight:700;font-size:14px;color:#fff;margin-bottom:2px;">${title || c.title}</div>
+          <div style="font-size:12.5px;color:#a1a1aa;">${text}</div>
+        </div>
+      </div>
+    `,
     didOpen: (toast) => {
+      toast.style.marginTop = '58px'; // supaya tidak ketutup navbar
+      toast.style.border = '1px solid #27272a';
+      toast.style.borderRadius = '12px';
+      toast.style.boxShadow = '0 10px 25px rgba(0,0,0,0.45)';
+      toast.style.padding = '10px 14px';
+      toast.style.minWidth = '300px';
+      var bar = toast.querySelector('.swal2-timer-progress-bar');
+      if (bar) bar.style.background = c.bar;
+      var close = toast.querySelector('.swal2-close');
+      if (close) { close.style.color = '#71717a'; close.style.fontSize = '18px'; }
       toast.addEventListener('mouseenter', Swal.stopTimer);
       toast.addEventListener('mouseleave', Swal.resumeTimer);
     }

@@ -548,31 +548,37 @@ login: () => m('div', {
         action: doc => [
           state.loading = true, m.redraw(),
           io().emit('login', doc, (response) => {
-            if (response.res) {
+if (response.res) {
               _.assign(state, {
                 username: doc.username,
                 route: 'dashboard',
                 login: response.res,
                 error: null,
-                success: 'Login berhasil! Selamat datang, ' + response.res.nama
+                success: null
               });
               localStorage.setItem('login', JSON.stringify(response.res));
-              setTimeout(() => {
-                state.success = null;
-                m.redraw();
-              }, 3000);
+              if (typeof showToast === 'function') {
+                showToast('Selamat datang kembali, ' + response.res.nama, 'success', 'Login Berhasil');
+              }
               m.redraw();
             } else {
               _.assign(state, {
                 login: false,
-                error: response.error || 'Login Gagal, Username atau password salah, silahkan coba kembali !',
-                loading: false,
+                error: null,
+                loading: false
               });
               m.redraw();
-              setTimeout(() => {
-                state.error = null;
+              if (typeof showToast === 'function') {
+                showToast(
+                  response.error || 'Username atau password yang Anda masukkan salah.',
+                  'error',
+                  'Login Gagal'
+                );
+              } else {
+                state.error = response.error || 'Username atau password salah!';
                 m.redraw();
-              }, 3000);
+                setTimeout(() => { state.error = null; m.redraw(); }, 3000);
+              }
             }
           })
         ]
