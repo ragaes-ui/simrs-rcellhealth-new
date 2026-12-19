@@ -657,7 +657,7 @@ comp.navbar(), m('section.section', m('.container',
         // Simpan route terakhir (kecuali halaman detail pasien/emr yang butuh data objek)
         !['onePatient', 'emr', 'formSoap', 'login'].includes(state.route) &&
           localStorage.setItem('lastRoute', state.route),
-        comp[state.route]()
+        typeof comp[state.route] === 'function' ? comp[state.route]() : comp.dashboard()
       ) : comp.login()
     )),
     m('footer.footer',

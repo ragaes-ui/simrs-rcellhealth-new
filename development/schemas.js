@@ -1,13 +1,13 @@
 /*global ors _ state selects randomId beds ands withAs lookReferences*/
 var getPoliOptions = () => {
-  var saved = JSON.parse(localStorage.getItem('simrs_poli_rooms') || 'null');
+  var saved = state.masterPoli;
   if (saved && saved.length) {
     return saved.map((p, idx) => ({
       value: isNaN(+p.kode) ? (idx + 1) : +p.kode,
       label: p.nama
     }));
   }
-  return selects('klinik');
+  return selects('klinik')();
 };
 var schemas = {
   identitas: {

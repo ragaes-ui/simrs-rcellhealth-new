@@ -1,26 +1,38 @@
-// Taruh di PALING ATAS masterruangan.js (di luar _.assign(comp, ...))
-(function initMasterRuanganGlobal() {
-  try {
-    var savedRanap = JSON.parse(localStorage.getItem('simrs_ranap_rooms') || 'null');
-    if (savedRanap && savedRanap.length && typeof beds !== 'undefined') {
+/*global _ m state beds selects db insertBoth updateBoth deleteBoth makeIconLabel*/
+
+var loadMasterRuanganDB = () => {
+  if (typeof db === 'undefined' || !db.references) return;
+  db.references.toArray(arr => {
+    var ranap = arr.filter(i => i.grup === 'master_ranap');
+    var poli = arr.filter(i => i.grup === 'master_poli');
+
+    state.masterRanap = ranap;
+    state.masterPoli = poli;
+
+    // Sinkronkan ke beds global
+    if (ranap.length && typeof beds !== 'undefined') {
       Object.keys(beds).forEach(k => delete beds[k]);
-      savedRanap.forEach(r => {
+      ranap.forEach(r => {
         if (!beds[r.kelas]) beds[r.kelas] = { kamar: {} };
         beds[r.kelas].kamar[r.kamar] = +r.jumlah_bed || 1;
       });
     }
 
-    var savedPoli = JSON.parse(localStorage.getItem('simrs_poli_rooms') || 'null');
-    if (savedPoli && savedPoli.length && typeof selects !== 'undefined') {
-      selects.klinik = savedPoli.map((p, idx) => ({
+    // Sinkronkan ke selects.klinik global
+    if (poli.length && typeof selects !== 'undefined') {
+      selects.klinik = poli.map((p, idx) => ({
         value: isNaN(+p.kode) ? (idx + 1) : +p.kode,
         label: p.nama
       }));
     }
-  } catch (e) {
-    console.error('Gagal load master ruangan:', e);
-  }
-})();
+
+    m.redraw();
+  });
+};
+
+// Muat pertama kali saat file diload
+loadMasterRuanganDB();
+
 _.assign(comp, {
   masterRuangan: () => {
     var isHisIt = _.get(state, 'login.username') === 'his.it' || +_.get(state, 'login.peranan') === 4;
@@ -28,66 +40,17 @@ _.assign(comp, {
       return m('.notification.is-danger.is-light', 'Hanya akun his.it yang dapat mengatur ruangan.');
     }
 
-    // 1. Inisialisasi data ruangan Ranap dari beds bawaan jika localStorage masih kosong
-    var ranapRooms = JSON.parse(localStorage.getItem('simrs_ranap_rooms') || 'null');
-    if (!ranapRooms) {
-      ranapRooms = [];
-      if (typeof beds !== 'undefined') {
-        _.forEach(beds, (val, kelas) => {
-          _.forEach(val.kamar || {}, (jml, kamar) => {
-            ranapRooms.push({
-              kelas: kelas,
-              kamar: kamar,
-              jumlah_bed: Array.isArray(jml) ? jml.length : (+jml || 1)
-            });
-          });
-        });
-      }
-      localStorage.setItem('simrs_ranap_rooms', JSON.stringify(ranapRooms));
-    }
+    var ranapRooms = state.masterRanap || [];
+    var poliRooms = state.masterPoli || [];
 
-    // 2. Inisialisasi data ruangan Poli dari selects.klinik bawaan jika localStorage masih kosong
-    var poliRooms = JSON.parse(localStorage.getItem('simrs_poli_rooms') || 'null');
-    if (!poliRooms) {
-      poliRooms = [];
-      if (typeof selects !== 'undefined' && Array.isArray(selects.klinik)) {
-        selects.klinik.forEach(k => {
-          poliRooms.push({
-            nama: k.label || k.nama || k,
-            kode: String(k.value || k.label || k)
-          });
-        });
-      }
-      localStorage.setItem('simrs_poli_rooms', JSON.stringify(poliRooms));
-    }
-
-    // Helper: sinkronkan perubahan ke objek beds global
-    var syncBeds = (list) => {
-      if (typeof beds === 'undefined') return;
-      Object.keys(beds).forEach(k => delete beds[k]);
-      list.forEach(r => {
-        if (!beds[r.kelas]) beds[r.kelas] = { kamar: {} };
-        beds[r.kelas].kamar[r.kamar] = +r.jumlah_bed || 1;
-      });
-    };
-
-    // Helper: sinkronkan perubahan ke selects.klinik global
-    var syncPoli = (list) => {
-      if (typeof selects === 'undefined') return;
-      selects.klinik = list.map((p, idx) => ({
-        value: isNaN(+p.kode) ? (idx + 1) : +p.kode,
-        label: p.nama
-      }));
-    };
-
-    return m('.content', [
+    return m('.content', { oncreate: loadMasterRuanganDB }, [
       m('h3', 'Master Ruangan (Rawat Inap & Poli)'),
 
       // ================================================================
       // 1. RUANGAN RAWAT INAP
       // ================================================================
       m('.box', [
-        m('h4.title.is-5', state.editRanapIdx != null ? 'Edit Ruangan Rawat Inap' : 'Tambah Ruangan Rawat Inap'),
+        m('h4.title.is-5', state.editRanapId ? 'Edit Ruangan Rawat Inap' : 'Tambah Ruangan Rawat Inap'),
         m('.columns.is-multiline', [
           m('.column.is-3', m('.field', [
             m('label.label.is-small', 'Kelas'),
@@ -120,31 +83,35 @@ _.assign(comp, {
             m('label.label.is-small', '\u00A0'),
             m('.buttons', [
               m('button.button.is-small', {
-                class: state.editRanapIdx != null ? 'is-warning' : 'is-primary',
+                class: state.editRanapId ? 'is-warning' : 'is-primary',
                 onclick: () => {
                   var r = state.newRanapRoom || {};
                   if (!r.kelas || !r.kamar) return alert('Kelas dan Nama Kamar wajib diisi!');
                   var item = {
+                    grup: 'master_ranap',
                     kelas: r.kelas.trim(),
                     kamar: r.kamar.trim(),
                     jumlah_bed: +r.jumlah_bed || 1
                   };
-                  if (state.editRanapIdx != null) {
-                    ranapRooms[state.editRanapIdx] = item;
-                    state.editRanapIdx = null;
+                  if (state.editRanapId) {
+                    updateBoth('references', state.editRanapId, item, () => {
+                      state.editRanapId = null;
+                      state.newRanapRoom = {};
+                      alert('Ruangan Rawat Inap berhasil diperbarui!');
+                      loadMasterRuanganDB();
+                    });
                   } else {
-                    ranapRooms.push(item);
+                    insertBoth('references', item, () => {
+                      state.newRanapRoom = {};
+                      alert('Ruangan Rawat Inap berhasil disimpan!');
+                      loadMasterRuanganDB();
+                    });
                   }
-                  localStorage.setItem('simrs_ranap_rooms', JSON.stringify(ranapRooms));
-                  syncBeds(ranapRooms);
-                  state.newRanapRoom = {};
-                  alert('Ruangan Rawat Inap berhasil disimpan!');
-                  m.redraw();
                 }
-              }, makeIconLabel(state.editRanapIdx != null ? 'save' : 'plus', state.editRanapIdx != null ? 'Simpan' : 'Tambah Ruangan')),
-              state.editRanapIdx != null && m('button.button.is-small.is-light', {
+              }, makeIconLabel(state.editRanapId ? 'save' : 'plus', state.editRanapId ? 'Simpan' : 'Tambah Ruangan')),
+              state.editRanapId && m('button.button.is-small.is-light', {
                 onclick: () => {
-                  state.editRanapIdx = null;
+                  state.editRanapId = null;
                   state.newRanapRoom = {};
                   m.redraw();
                 }
@@ -161,7 +128,7 @@ _.assign(comp, {
           ])),
           m('tbody', ranapRooms.length === 0
             ? m('tr', m('td.has-text-centered', { colspan: 4 }, 'Belum ada data ruangan rawat inap.'))
-            : ranapRooms.map((r, idx) =>
+            : ranapRooms.map(r =>
                 m('tr', [
                   m('td', r.kelas),
                   m('td', r.kamar),
@@ -169,7 +136,7 @@ _.assign(comp, {
                   m('td', m('.buttons', [
                     m('button.button.is-small.is-warning', {
                       onclick: () => {
-                        state.editRanapIdx = idx;
+                        state.editRanapId = r._id;
                         state.newRanapRoom = _.cloneDeep(r);
                         m.redraw();
                       }
@@ -177,10 +144,10 @@ _.assign(comp, {
                     m('button.button.is-small.is-danger', {
                       onclick: () => {
                         if (!confirm('Hapus ruangan ' + r.kamar + '?')) return;
-                        ranapRooms.splice(idx, 1);
-                        localStorage.setItem('simrs_ranap_rooms', JSON.stringify(ranapRooms));
-                        syncBeds(ranapRooms);
-                        m.redraw();
+                        deleteBoth('references', r._id, () => {
+                          alert('Ruangan berhasil dihapus!');
+                          loadMasterRuanganDB();
+                        });
                       }
                     }, 'Hapus')
                   ]))
@@ -194,7 +161,7 @@ _.assign(comp, {
       // 2. RUANGAN POLI (POLIKLINIK)
       // ================================================================
       m('.box', [
-        m('h4.title.is-5', state.editPoliIdx != null ? 'Edit Ruangan Poli (Poliklinik)' : 'Tambah Ruangan Poli (Poliklinik)'),
+        m('h4.title.is-5', state.editPoliId ? 'Edit Ruangan Poli (Poliklinik)' : 'Tambah Ruangan Poli (Poliklinik)'),
         m('.columns.is-multiline', [
           m('.column.is-5', m('.field', [
             m('label.label.is-small', 'Nama Poli / Ruangan'),
@@ -218,30 +185,34 @@ _.assign(comp, {
             m('label.label.is-small', '\u00A0'),
             m('.buttons', [
               m('button.button.is-small', {
-                class: state.editPoliIdx != null ? 'is-warning' : 'is-info',
+                class: state.editPoliId ? 'is-warning' : 'is-info',
                 onclick: () => {
                   var p = state.newPoliRoom || {};
                   if (!p.nama) return alert('Nama Poli wajib diisi!');
                   var item = {
+                    grup: 'master_poli',
                     nama: p.nama.trim(),
                     kode: (p.kode || p.nama).trim()
                   };
-                  if (state.editPoliIdx != null) {
-                    poliRooms[state.editPoliIdx] = item;
-                    state.editPoliIdx = null;
+                  if (state.editPoliId) {
+                    updateBoth('references', state.editPoliId, item, () => {
+                      state.editPoliId = null;
+                      state.newPoliRoom = {};
+                      alert('Ruangan Poli berhasil diperbarui!');
+                      loadMasterRuanganDB();
+                    });
                   } else {
-                    poliRooms.push(item);
+                    insertBoth('references', item, () => {
+                      state.newPoliRoom = {};
+                      alert('Ruangan Poli berhasil disimpan!');
+                      loadMasterRuanganDB();
+                    });
                   }
-                  localStorage.setItem('simrs_poli_rooms', JSON.stringify(poliRooms));
-                  syncPoli(poliRooms);
-                  state.newPoliRoom = {};
-                  alert('Ruangan Poli berhasil disimpan!');
-                  m.redraw();
                 }
-              }, makeIconLabel(state.editPoliIdx != null ? 'save' : 'plus', state.editPoliIdx != null ? 'Simpan' : 'Tambah Poli')),
-              state.editPoliIdx != null && m('button.button.is-small.is-light', {
+              }, makeIconLabel(state.editPoliId ? 'save' : 'plus', state.editPoliId ? 'Simpan' : 'Tambah Poli')),
+              state.editPoliId && m('button.button.is-small.is-light', {
                 onclick: () => {
-                  state.editPoliIdx = null;
+                  state.editPoliId = null;
                   state.newPoliRoom = {};
                   m.redraw();
                 }
@@ -257,14 +228,14 @@ _.assign(comp, {
           ])),
           m('tbody', poliRooms.length === 0
             ? m('tr', m('td.has-text-centered', { colspan: 3 }, 'Belum ada data ruangan poli.'))
-            : poliRooms.map((p, idx) =>
+            : poliRooms.map(p =>
                 m('tr', [
                   m('td', p.nama),
                   m('td', p.kode),
                   m('td', m('.buttons', [
                     m('button.button.is-small.is-warning', {
                       onclick: () => {
-                        state.editPoliIdx = idx;
+                        state.editPoliId = p._id;
                         state.newPoliRoom = _.cloneDeep(p);
                         m.redraw();
                       }
@@ -272,10 +243,10 @@ _.assign(comp, {
                     m('button.button.is-small.is-danger', {
                       onclick: () => {
                         if (!confirm('Hapus poli ' + p.nama + '?')) return;
-                        poliRooms.splice(idx, 1);
-                        localStorage.setItem('simrs_poli_rooms', JSON.stringify(poliRooms));
-                        syncPoli(poliRooms);
-                        m.redraw();
+                        deleteBoth('references', p._id, () => {
+                          alert('Poli berhasil dihapus!');
+                          loadMasterRuanganDB();
+                        });
                       }
                     }, 'Hapus')
                   ]))

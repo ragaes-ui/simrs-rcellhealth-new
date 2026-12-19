@@ -138,7 +138,7 @@ autoForm = opts => ({view: () => {
       m('p.help', _.get(schema, 'autoform.help'))
     ),
 
-    select: () => m('.field.is-expanded',
+select: () => m('.field.is-expanded',
       attr.label(name, schema),
       m('.select.is-fullwidth', m('select',
         {
@@ -148,11 +148,11 @@ autoForm = opts => ({view: () => {
           onchange: schema.autoRedraw && function(){}
         },
         m('option', {value: ''}, '-'),
-        schema.autoform.options(name, afState.form[opts.id])
-        .map(i => m('option', {
-          value: i.value,
-          selected: !!_.get(afState.form, [opts.id, name])
-        }, i.label))
+        (() => {
+          var list = schema.autoform.options(name, afState.form[opts.id]);
+          list = Array.isArray(list) ? list : _.values(list || []);
+          return list.map(i => m('option', {value: i.value}, i.label));
+        })()
       )),
       m('p.help', _.get(schema, 'autoform.help'))
     ),
