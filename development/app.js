@@ -670,7 +670,7 @@ comp.navbar(), m('section.section', m('.container',
     ),
     m('.content', {
       style: 'text-align:center; font-size: 18px; color: #aaa;'
-    }, 'COLLABORATION BY: RCELLCLOUD-INC'),
+    }, 'SUPPORTED BY: RCELLCREATIVE UNIVERSE'),
 // +++++++++++++ AWAL TOMBOL BANTUAN MENGAMBANG (DENGAN EFEK) +++++++++++++
     // Tombol ini hanya akan muncul jika pengguna sudah login
     m('div.fab-wrapper', {
