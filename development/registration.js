@@ -50,12 +50,16 @@ registration: () => {
               : filteredPatients.map(i => m('tr',
                   {
                     style: { cursor: 'pointer' },
-                    onclick: () => _.assign(state, {
-                      route: 'onePatient',
-                      onePatient: i,
-                      searchPatients: null,
-                      lastRoute: 'registration'
-                    })
+onclick: () => {
+                      _.assign(state, {
+                        route: 'onePatient',
+                        onePatient: i,
+                        searchPatients: null,
+                        lastRoute: 'registration'
+                      });
+                      saveActiveContext();
+                      window.location.hash = '/onePatient';
+                    }
                   },
                   tds([
                     hari(_.get(_.last([...(i.rawatJalan || []), ...(i.emergency || [])]), 'tanggal')),
@@ -68,8 +72,13 @@ registration: () => {
                 ))
           )
         ))),
-        m('.button.is-primary',
-          {onclick: () => _.assign(state, { route: 'newPatient', searchPatients: null })},
+m('.button.is-primary',
+          {
+            onclick: () => {
+              _.assign(state, { route: 'newPatient', searchPatients: null });
+              window.location.hash = '/newPatient';
+            }
+          },
           makeIconLabel('user-plus', 'Pasien baru')
         )
       ]);
@@ -79,8 +88,8 @@ registration: () => {
         m('h1.title.has-text-white', 'Akses Ditolak!'),
         m('p', 'Maaf, halaman ini khusus untuk Petugas Pendaftaran & Admin.'),
         m('p.is-size-7', 'Silahkan hubungi administrator jika Anda merasa terjadi kesalahan.'),
-        m('button.button.is-light.mt-4', {
-          onclick: () => state.route = 'dashboard'
+m('button.button.is-light.mt-4', {
+          onclick: () => goTo('dashboard')
         }, 'Kembali ke Dashboard')
       ]);
     }

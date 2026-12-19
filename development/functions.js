@@ -233,3 +233,109 @@ var showToast = (msg, icon) => {
 
 // Ganti semua alert() bawaan browser di seluruh halaman
 window.alert = (msg) => showToast(msg);
+// ================================================================
+// HASH ROUTING + AUTO RESTORE KONTEKS PASIEN & EMR SAAT REFRESH
+// ================================================================
+var getHashRoute = () => window.location.hash.replace(/^#\/?/, '').trim();
+
+// Saat pertama kali load, prioritaskan route dari URL hash
+var initHashRoute = getHashRoute();
+if (initHashRoute) {
+  state.route = initHashRoute;
+  localStorage.setItem('lastRoute', initHashRoute);
+}
+
+// Helper pindah halaman sekaligus update URL hash
+var goTo = (routeName) => {
+  state.route = routeName;
+  localStorage.setItem('lastRoute', routeName);
+  window.location.hash = '/' + routeName;
+  m.redraw();
+};
+
+// Simpan konteks aktif ke sessionStorage (aman per tab, tidak bentrok)
+var saveActiveContext = () => {
+  try {
+    if (state.onePatient && state.onePatient._id) {
+      sessionStorage.setItem('simrs_last_patient_id', state.onePatient._id);
+    }
+    if (state.emrContext && state.emrContext.pasien && state.emrContext.pasien._id) {
+      sessionStorage.setItem('simrs_last_emr', JSON.stringify({
+        patientId: state.emrContext.pasien._id,
+        unit: state.emrContext.unit,
+        visitIdx: state.emrContext.visitIdx,
+        backRoute: state.emrContext.backRoute
+      }));
+    }
+  } catch (e) {
+    console.warn('Gagal simpan konteks:', e);
+  }
+};
+
+// Pulihkan onePatient & emrContext dari Dexie jika di-refresh
+var restoreActiveContext = () => {
+  var route = state.route;
+
+  if (route === 'onePatient' && !state.onePatient) {
+    var pid = sessionStorage.getItem('simrs_last_patient_id');
+    if (pid) {
+      db.patients.get(pid).then(p => {
+        if (p) {
+          state.onePatient = p;
+          m.redraw();
+        }
+      });
+    }
+  }
+
+  if (route === 'emr' && !state.emrContext) {
+    var rawEmr = sessionStorage.getItem('simrs_last_emr');
+    if (rawEmr) {
+      try {
+        var meta = JSON.parse(rawEmr);
+        db.patients.get(meta.patientId).then(p => {
+          if (p) {
+            var visitObj = (p[meta.unit] || [])[meta.visitIdx] || {};
+            state.onePatient = p;
+            state.emrContext = {
+              pasien: p,
+              unit: meta.unit,
+              visitIdx: meta.visitIdx,
+              backRoute: meta.backRoute || 'onePatient'
+            };
+            state.emrFormPerawat = _.cloneDeep(visitObj.soapPerawat || {});
+            state.emrFormDokter = _.cloneDeep(visitObj.soapDokter || {});
+            state.emrTab = +_.get(state, 'login.peranan') === 3 ? 'dokter' : 'perawat';
+            m.redraw();
+          }
+        });
+      } catch (e) {
+        console.warn('Gagal restore EMR:', e);
+      }
+    }
+  }
+};
+
+// Jalankan restore saat halaman pertama kali dibuka
+setTimeout(restoreActiveContext, 200);
+
+// Sinkronkan saat user klik tombol Back / Forward browser
+window.addEventListener('hashchange', () => {
+  var nextRoute = getHashRoute() || 'dashboard';
+  if (state.route !== nextRoute) {
+    state.route = nextRoute;
+    localStorage.setItem('lastRoute', nextRoute);
+    restoreActiveContext();
+    m.redraw();
+  }
+});
+// Otomatis sinkronkan state.route -> URL hash untuk SEMUA halaman
+setInterval(() => {
+  if (!state.route) return;
+  var currentHash = window.location.hash.replace(/^#\/?/, '').trim();
+  if (currentHash !== state.route) {
+    window.location.hash = '/' + state.route;
+    localStorage.setItem('lastRoute', state.route);
+    saveActiveContext();
+  }
+}, 200);

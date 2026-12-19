@@ -23,6 +23,9 @@ var openEMR = (pasien, unit, visitObj, backRoute) => {
     modalObservasi: null,
     route: 'emr'
   });
+  // <-- TARUH DI SINI:
+  saveActiveContext();
+  window.location.hash = '/emr';
   m.redraw();
 };
 
@@ -256,9 +259,12 @@ var riwayatRajal = [];
       ]),
 
       // Info Pasien + Info User Login
+// Info Pasien + Info User Login
       m('.box.has-background-primary-light', [
-        m('h3.title.is-4.mb-1', _.get(pasien, 'identitas.nama_lengkap', '-')),
-        m('p.subtitle.is-6.mb-1', [
+        m('div', { style: { fontSize: '1.35rem', fontWeight: '700', marginBottom: '0.35rem', lineHeight: '1.2' } },
+          _.get(pasien, 'identitas.nama_lengkap', '-')
+        ),
+        m('p.is-size-6.mb-2', { style: { marginTop: 0 } }, [
           'No. MR: ', m('strong', _.get(pasien, 'identitas.no_mr', '-')),
           ' | Tgl Lahir: ', hari(_.get(pasien, 'identitas.tanggal_lahir')),
           !isRanap && kunj.tanggal && [' | Tgl Berobat: ', hari(kunj.tanggal, true)],
